@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>জরিমানা ম্যানেজার</title>
+    
+    <!-- PWA Meta Tags & Inline Manifest -->
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="জরিমানা ম্যানেজার">
+    <link rel="apple-touch-icon" href="https://placehold.co/192x192/4f46e5/ffffff?text=৳">
+    <link rel="manifest" href='data:application/manifest+json,{"name":"জরিমানা ম্যানেজার","short_name":"জরিমানা","start_url":".","display":"standalone","background_color":"#f8fafc","theme_color":"#4f46e5","icons":[{"src":"https://placehold.co/192x192/4f46e5/ffffff?text=৳","sizes":"192x192","type":"image/png"},{"src":"https://placehold.co/512x512/4f46e5/ffffff?text=৳","sizes":"512x512","type":"image/png"}]}'>
+
+    <!-- Google Fonts: Hind Siliguri & Noto Sans Bengali -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Hind Siliguri"', '"Noto Sans Bengali"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-indigo-100 selection:text-indigo-700">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Confirm Modal (No browser alert/confirm) -->
+    <div id="custom-dialog" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6">
+            <div class="flex items-center gap-3 mb-3">
+                <div id="dialog-icon-bg" class="w-10 h-10 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                    <i id="dialog-icon" class="fa-solid fa-circle-info text-lg"></i>
+                </div>
+                <h3 id="dialog-title" class="text-lg font-bold text-slate-900">নিশ্চিত করুন</h3>
+            </div>
+            <p id="dialog-message" class="text-slate-600 text-sm mb-6 leading-relaxed"></p>
+            <div class="flex justify-end gap-2">
+                <button id="dialog-cancel-btn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">বাতিল</button>
+                <button id="dialog-confirm-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition">ঠিক আছে</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Initial Splash / Auth Checking State -->
+    <div id="auth-checking-view" class="min-h-screen flex flex-col items-center justify-center p-4 bg-slate-50">
+        <div class="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-200 mb-4 animate-bounce">
+            <i class="fa-solid fa-bangladeshi-taka-sign text-2xl"></i>
+        </div>
+        <p class="text-sm font-semibold text-slate-600">জরিমানা ম্যানেজার লোড হচ্ছে...</p>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 1. DIRECT LOGIN VIEW                       -->
+    <!-- ========================================== -->
+    <div id="login-view" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50 via-slate-50 to-blue-50">
+        <div class="bg-white rounded-3xl shadow-xl border border-slate-100 max-w-md w-full p-6 sm:p-8">
+            <div class="text-center mb-7">
+                <div class="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mx-auto mb-4 shadow-lg shadow-indigo-200">
+                    <i class="fa-solid fa-bangladeshi-taka-sign text-3xl"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-900">জরিমানা ম্যানেজার</h1>
+                <p class="text-sm text-slate-500 mt-1">আপনার নির্ধারিত ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন</p>
+            </div>
+
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">ইমেইল / আইডি</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                            <i class="fa-solid fa-envelope"></i>
+                        </span>
+                        <input type="email" id="login-email" required placeholder="admin@example.com" class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">পাসওয়ার্ড</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                            <i class="fa-solid fa-lock"></i>
+                        </span>
+                        <input type="password" id="login-password" required placeholder="••••••••" class="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                        <button type="button" id="toggle-password" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="login-error" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3 rounded-xl font-medium"></div>
+
+                <button type="submit" id="login-submit-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3.5 px-4 rounded-xl shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2 mt-2">
+                    <span>লগইন করুন</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </form>
+
+            <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-center text-xs text-slate-500 gap-1.5">
+                <i class="fa-solid fa-cloud-check text-emerald-500"></i>
+                <span>ক্লাউড সিঙ্ক সার্ভার (gx-rmp-1) প্রস্তুত</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 2. MAIN DASHBOARD VIEW                     -->
+    <!-- ========================================== -->
+    <div id="dashboard-view" class="hidden flex-1 flex flex-col pb-24">
+        
+        <!-- Sticky Header -->
+        <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+            <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                        <i class="fa-solid fa-bangladeshi-taka-sign text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">জরিমানা ম্যানেজার</h1>
+                        <div id="sync-status-badge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span>অনলাইন সিঙ্ক চালু</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <button id="share-report-btn" title="হোয়াটসঅ্যাপ/মেসেঞ্জারের জন্য রিপোর্ট কপি করুন" class="p-2.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition text-xs font-bold flex items-center gap-1.5">
+                        <i class="fa-solid fa-share-nodes"></i>
+                        <span class="hidden sm:inline">রিপোর্ট কপি</span>
+                    </button>
+                    <button id="header-import-btn" title="খাতার প্রাথমিক ডেটা লোড করুন" class="p-2.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition text-xs font-bold flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-import"></i>
+                        <span class="hidden sm:inline">খাতার ডেটা</span>
+                    </button>
+                    <button id="logout-btn" title="লগআউট" class="p-2.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition text-xs font-bold flex items-center gap-1.5">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span class="hidden md:inline">লগআউট</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="max-w-5xl w-full mx-auto px-4 pt-5 space-y-5">
+            
+            <!-- Summary Cards -->
+            <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <!-- Total Fine -->
+                <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-semibold text-slate-500">মোট জরিমানা</span>
+                        <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm">
+                            <i class="fa-solid fa-coins"></i>
+                        </div>
+                    </div>
+                    <p id="stat-total" class="text-xl sm:text-2xl font-bold text-slate-900">৳ ০</p>
+                    <p id="stat-total-rolls" class="text-[11px] text-slate-400 mt-0.5">মোট ০ জন শিক্ষার্থী</p>
+                </div>
+
+                <!-- Total Collected / Paid -->
+                <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-semibold text-slate-500">মোট আদায়</span>
+                        <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
+                    </div>
+                    <p id="stat-paid" class="text-xl sm:text-2xl font-bold text-emerald-600">৳ ০</p>
+                    <p id="stat-paid-rolls" class="text-[11px] text-slate-400 mt-0.5">পরিশোধিত ০ জন</p>
+                </div>
+
+                <!-- Total Due / Unpaid -->
+                <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-semibold text-slate-500">মোট বাকি</span>
+                        <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center text-sm">
+                            <i class="fa-solid fa-clock"></i>
+                        </div>
+                    </div>
+                    <p id="stat-due" class="text-xl sm:text-2xl font-bold text-rose-600">৳ ০</p>
+                    <p id="stat-unpaid-rolls" class="text-[11px] text-slate-400 mt-0.5">বাকি ০ জন</p>
+                </div>
+
+                <!-- Student Status Ratio Card -->
+                <div class="bg-gradient-to-br from-indigo-600 to-indigo-700 rounded-2xl p-4 text-white shadow-md shadow-indigo-200/60">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-medium text-indigo-100">আদায়ের অগ্রগতি</span>
+                        <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center text-sm">
+                            <i class="fa-solid fa-chart-pie"></i>
+                        </div>
+                    </div>
+                    <p id="stat-percent" class="text-xl sm:text-2xl font-bold">০%</p>
+                    <div class="w-full bg-indigo-950/40 rounded-full h-1.5 mt-2 overflow-hidden">
+                        <div id="stat-progress-bar" class="bg-white h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Empty State / One-Click Notebook Import Banner -->
+            <section id="empty-import-banner" class="hidden bg-white border-2 border-dashed border-indigo-200 rounded-3xl p-6 sm:p-8 text-center">
+                <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4 text-2xl">
+                    <i class="fa-solid fa-book-open"></i>
+                </div>
+                <h2 class="text-lg sm:text-xl font-bold text-slate-900 mb-2">এখনো কোনো জরিমানার হিসাব যোগ করা হয়নি</h2>
+                <p class="text-sm text-slate-500 max-w-md mx-auto mb-6">আপনার খাতার দুই পাতা থেকে সংগৃহীত ২১টি রোলের জরিমানার হিসাব এক ক্লিকেই লোড করতে নিচের বাটনে চাপ দিন।</p>
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <button id="banner-import-btn" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3.5 px-6 rounded-xl shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> খাতার প্রাথমিক ডেটা লোড করুন
+                    </button>
+                    <button id="banner-add-btn" class="w-full sm:w-auto bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3.5 px-6 rounded-xl transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-plus"></i> নতুন রোল যোগ করুন
+                    </button>
+                </div>
+            </section>
+
+            <!-- Search & Filter Bar -->
+            <section id="controls-section" class="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-sm space-y-3">
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <div class="relative flex-1">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input type="text" id="search-input" placeholder="রোল নম্বর বা নোট দিয়ে খুঁজুন (যেমন: 109, বক্স করা)..." class="w-full pl-10 pr-9 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                        <button id="clear-search-btn" class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600">
+                            <i class="fa-solid fa-circle-xmark"></i>
+                        </button>
+                    </div>
+
+                    <select id="sort-select" class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="roll-asc">রোল (ছোট থেকে বড়)</option>
+                        <option value="due-desc">বাকি টাকা (বেশি আগে)</option>
+                        <option value="total-desc">মোট জরিমানা (বেশি আগে)</option>
+                        <option value="updated-desc">সাম্প্রতিক আপডেট</option>
+                    </select>
+                </div>
+
+                <!-- Filter Tabs -->
+                <div class="flex items-center gap-2 overflow-x-auto pb-0.5">
+                    <button data-filter="all" class="filter-tab active px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition shrink-0">
+                        সব (<span id="count-all">০</span>)
+                    </button>
+                    <button data-filter="unpaid" class="filter-tab px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition shrink-0">
+                        বাকি আছে (<span id="count-unpaid">০</span>)
+                    </button>
+                    <button data-filter="paid" class="filter-tab px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition shrink-0">
+                        পরিশোধিত (<span id="count-paid">০</span>)
+                    </button>
+                </div>
+            </section>
+
+            <!-- Loading State -->
+            <div id="data-loading" class="py-12 text-center">
+                <div class="inline-block w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-2"></div>
+                <p class="text-sm text-slate-500">ক্লাউড থেকে হিসাব লোড হচ্ছে...</p>
+            </div>
+
+            <!-- Fines Cards Grid -->
+            <section id="fines-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4"></section>
+
+            <!-- Empty Search Result -->
+            <div id="no-results" class="hidden bg-white rounded-2xl p-8 text-center border border-slate-100">
+                <i class="fa-solid fa-folder-open text-3xl text-slate-300 mb-2"></i>
+                <p class="text-slate-600 font-medium">কোনো তথ্য খুঁজে পাওয়া যায়নি</p>
+                <p class="text-xs text-slate-400 mt-1">অন্য রোল নম্বর বা ফিল্টার দিয়ে চেষ্টা করুন</p>
+            </div>
+        </main>
+
+        <!-- Floating Action Button: Add New Fine -->
+        <button id="fab-add-btn" class="fixed bottom-5 right-5 z-30 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-semibold px-5 py-3.5 rounded-2xl shadow-lg shadow-indigo-300 flex items-center gap-2 transition">
+            <i class="fa-solid fa-plus text-lg"></i>
+            <span>নতুন জরিমানা যোগ করুন</span>
+        </button>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 1: ADD / APPEND FINE                 -->
+    <!-- ========================================== -->
+    <div id="add-fine-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-w-md w-full p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="add-modal-title" class="text-lg font-bold text-slate-900">নতুন জরিমানা যোগ করুন</h3>
+                <button type="button" class="close-modal-btn w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="add-fine-form" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">রোল নম্বর *</label>
+                    <input type="text" id="input-roll" required placeholder="যেমন: 105 বা 118/99" class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
+                    <p id="existing-roll-hint" class="hidden text-xs text-indigo-600 font-medium mt-1">
+                        <i class="fa-solid fa-circle-info"></i> এই রোলটি তালিকায় আছে। নতুন টাকা পূর্বের জরিমানার সাথে যুক্ত হবে।
+                    </p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">জরিমানার পরিমাণ (টাকা) *</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-500 font-bold">৳</span>
+                        <input type="number" id="input-amount" required min="1" step="1" placeholder="200" class="w-full pl-9 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
+                    </div>
+                    <!-- Quick Amount Buttons -->
+                    <div class="flex flex-wrap gap-1.5 mt-2">
+                        <button type="button" data-amt="100" class="quick-amt-btn px-3 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-xs font-bold text-slate-600 transition">+১০০</button>
+                        <button type="button" data-amt="200" class="quick-amt-btn px-3 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-xs font-bold text-slate-600 transition">+২০০</button>
+                        <button type="button" data-amt="400" class="quick-amt-btn px-3 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-xs font-bold text-slate-600 transition">+৪০০</button>
+                        <button type="button" data-amt="500" class="quick-amt-btn px-3 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-xs font-bold text-slate-600 transition">+৫০০</button>
+                        <button type="button" data-amt="1000" class="quick-amt-btn px-3 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-xs font-bold text-slate-600 transition">+১০০০</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">নোট / মন্তব্য (ঐচ্ছিক)</label>
+                    <input type="text" id="input-note" placeholder="যেমন: বক্স করা, অনুপস্থিতি..." class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
+                </div>
+
+                <div class="pt-2 flex gap-2">
+                    <button type="button" class="close-modal-btn flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm hover:bg-slate-200 transition">বাতিল</button>
+                    <button type="submit" class="flex-1 py-3 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 shadow-md shadow-indigo-200 transition">সেভ করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 2: RECORD PAYMENT (পরিশোধ)            -->
+    <!-- ========================================== -->
+    <div id="payment-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-w-md w-full p-6">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900">জরিমানা পরিশোধ</h3>
+                    <p id="pay-modal-subtitle" class="text-xs text-slate-500">রোল: --</p>
+                </div>
+                <button type="button" class="close-modal-btn w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="bg-slate-50 rounded-2xl p-3.5 mb-4 grid grid-cols-3 gap-2 text-center border border-slate-100">
+                <div>
+                    <span class="block text-[11px] text-slate-500">মোট জরিমানা</span>
+                    <span id="pay-summary-total" class="font-bold text-slate-800 text-sm">৳ ০</span>
+                </div>
+                <div>
+                    <span class="block text-[11px] text-slate-500">পরিশোধিত</span>
+                    <span id="pay-summary-paid" class="font-bold text-emerald-600 text-sm">৳ ০</span>
+                </div>
+                <div>
+                    <span class="block text-[11px] text-slate-500">বাকি আছে</span>
+                    <span id="pay-summary-due" class="font-bold text-rose-600 text-sm">৳ ০</span>
+                </div>
+            </div>
+
+            <form id="payment-form" class="space-y-4">
+                <input type="hidden" id="pay-doc-id">
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-sm font-semibold text-slate-700">জমা টাকার পরিমাণ *</label>
+                        <button type="button" id="pay-full-btn" class="text-xs font-bold text-indigo-600 hover:text-indigo-800">সম্পূর্ণ বাকি বসান</button>
+                    </div>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-500 font-bold">৳</span>
+                        <input type="number" id="pay-amount-input" required min="1" class="w-full pl-9 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white">
+                    </div>
+                </div>
+
+                <div class="pt-2 flex gap-2">
+                    <button type="button" class="close-modal-btn flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm hover:bg-slate-200 transition">বাতিল</button>
+                    <button type="submit" class="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 shadow-md shadow-emerald-200 transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-check"></i> পরিশোধ সেভ করুন
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 3: EDIT / BREAKDOWN / DELETE         -->
+    <!-- ========================================== -->
+    <div id="edit-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-w-lg w-full p-6 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between mb-4 shrink-0">
+                <div>
+                    <h3 id="edit-modal-title" class="text-lg font-bold text-slate-900">এডিট ও বিস্তারিত</h3>
+                    <p id="edit-modal-subtitle" class="text-xs text-slate-500">হিসাব সংশোধন বা মুছে ফেলুন</p>
+                </div>
+                <button type="button" class="close-modal-btn w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="overflow-y-auto flex-1 space-y-5 pr-1">
+                <!-- Roll & Note Edit -->
+                <div class="bg-slate-50 rounded-2xl p-4 border border-slate-100 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">রোল নম্বর</label>
+                            <input type="text" id="edit-roll-input" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">নোট</label>
+                            <input type="text" id="edit-note-input" placeholder="যেমন: বক্স করা" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">মোট পরিশোধিত টাকা (সংশোধন করতে চাইলে)</label>
+                        <input type="number" id="edit-paid-input" min="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold text-emerald-700">
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="button" id="save-edit-btn" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition">
+                            পরিবর্তন সেভ করুন
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Fine History Breakdown -->
+                <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">জরিমানার তালিকা (Breakdown)</h4>
+                    <div id="edit-history-list" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <div class="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between shrink-0">
+                <button type="button" id="delete-record-btn" class="px-4 py-2.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-trash-can"></i> ডিলিট করুন
+                </button>
+                <button type="button" class="close-modal-btn px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs hover:bg-slate-200 transition">
+                    বন্ধ করুন
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- FIREBASE SDK & APP LOGIC                   -->
+    <!-- ========================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { 
+            getAuth, 
+            signInWithEmailAndPassword, 
+            onAuthStateChanged, 
+            signOut, 
+            setPersistence, 
+            browserLocalPersistence 
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            doc, 
+            setDoc, 
+            updateDoc, 
+            deleteDoc, 
+            onSnapshot, 
+            enableIndexedDbPersistence,
+            writeBatch,
+            serverTimestamp
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        // ==========================================
+        // 1. EMBEDDED FIREBASE CONFIGURATION
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyBVN3kha8NQGxfgzrKWOxmCxGTNDKv7MNU",
+            authDomain: "gx-rmp-1.firebaseapp.com",
+            projectId: "gx-rmp-1",
+            storageBucket: "gx-rmp-1.firebasestorage.app",
+            messagingSenderId: "73203841582",
+            appId: "1:73203841582:web:faf379415a8882f92cbdbf",
+            measurementId: "G-W7XSL51J87"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const COLLECTION_NAME = 'fines';
+
+        // Enable Offline Persistence so offline changes sync automatically
+        enableIndexedDbPersistence(db).catch((err) => {
+            console.warn("Offline persistence info:", err.code);
+        });
+
+        // Keep user logged in across sessions
+        setPersistence(auth, browserLocalPersistence).catch((err) => {
+            console.warn("Auth persistence info:", err.code);
+        });
+
+        // ==========================================
+        // 2. PRE-LOADED NOTEBOOK DATA (21 ROLLS)
+        // ==========================================
+        const NOTEBOOK_INITIAL_DATA = [
+            { roll: "100", history: [200, 200], total: 400, note: "" },
+            { roll: "112", history: [200, 1000], total: 1200, note: "বক্স করা" },
+            { roll: "60", history: [200, 200, 200], total: 600, note: "" },
+            { roll: "41", history: [500], total: 500, note: "" },
+            { roll: "109", history: [500, 500, 200, 400], total: 1600, note: "বক্স করা" },
+            { roll: "117", history: [200], total: 200, note: "" },
+            { roll: "25", history: [400], total: 400, note: "" },
+            { roll: "78", history: [200, 200], total: 400, note: "" },
+            { roll: "96", history: [400, 100], total: 500, note: "বক্স করা" },
+            { roll: "18", history: [500], total: 500, note: "" },
+            { roll: "86", history: [500, 200], total: 700, note: "বক্স করা" },
+            { roll: "118/99", history: [500, 200], total: 700, note: "বক্স করা" },
+            { roll: "84", history: [200, 200, 200], total: 600, note: "" },
+            { roll: "85", history: [200], total: 200, note: "" },
+            { roll: "16", history: [200], total: 200, note: "" },
+            { roll: "67", history: [200, 200], total: 400, note: "" },
+            { roll: "116", history: [200], total: 200, note: "" },
+            { roll: "02", history: [200], total: 200, note: "" },
+            { roll: "74", history: [200], total: 200, note: "" },
+            { roll: "77", history: [200], total: 200, note: "" },
+            { roll: "73", history: [200], total: 200, note: "" }
+        ];
+
+        // ==========================================
+        // 3. STATE & HELPER UTILITIES
+        // ==========================================
+        let allFines = [];
+        let unsubscribeFines = null;
+        let currentFilter = 'all';
+        let currentSearch = '';
+        let currentSort = 'roll-asc';
+        let activeEditDocId = null;
+
+        function toBanglaDigits(num) {
+            const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+            return String(num).replace(/\d/g, d => digits[d]);
+        }
+
+        function formatTaka(amount) {
+            return '৳ ' + toBanglaDigits(Number(amount || 0).toLocaleString('en-IN'));
+        }
+
+        function sanitizeDocId(roll) {
+            return 'roll_' + String(roll).trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+        }
+
+        function calculateStatus(total, paidAmount) {
+            if (total > 0 && paidAmount >= total) return 'paid';
+            if (paidAmount > 0 && paidAmount < total) return 'partial';
+            return 'unpaid';
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                warning: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+            toast.className = `${styles[type] || styles.info} px-4 py-3 rounded-2xl shadow-lg flex items-center gap-2.5 text-sm font-medium transition-all duration-300 pointer-events-auto`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span class="flex-1">${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function showConfirm(title, message, confirmText = 'ঠিক আছে', isDanger = false) {
+            return new Promise((resolve) => {
+                const dialog = document.getElementById('custom-dialog');
+                const confirmBtn = document.getElementById('dialog-confirm-btn');
+                const cancelBtn = document.getElementById('dialog-cancel-btn');
+                const iconBg = document.getElementById('dialog-icon-bg');
+                const icon = document.getElementById('dialog-icon');
+
+                document.getElementById('dialog-title').textContent = title;
+                document.getElementById('dialog-message').textContent = message;
+                confirmBtn.textContent = confirmText;
+
+                if (isDanger) {
+                    confirmBtn.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 shadow-sm transition';
+                    iconBg.className = 'w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0';
+                    icon.className = 'fa-solid fa-triangle-exclamation text-lg';
+                } else {
+                    confirmBtn.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition';
+                    iconBg.className = 'w-10 h-10 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0';
+                    icon.className = 'fa-solid fa-circle-info text-lg';
+                }
+
+                dialog.classList.remove('hidden');
+                dialog.classList.add('flex');
+
+                const cleanup = (result) => {
+                    dialog.classList.add('hidden');
+                    dialog.classList.remove('flex');
+                    confirmBtn.onclick = null;
+                    cancelBtn.onclick = null;
+                    resolve(result);
+                };
+
+                confirmBtn.onclick = () => cleanup(true);
+                cancelBtn.onclick = () => cleanup(false);
+            });
+        }
+
+        function switchView(viewId) {
+            ['auth-checking-view', 'login-view', 'dashboard-view'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(viewId).classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 4. NETWORK STATUS & AUTHENTICATION
+        // ==========================================
+        function updateNetworkStatus() {
+            const badge = document.getElementById('sync-status-badge');
+            if (navigator.onLine) {
+                badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600';
+                badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>অনলাইন সিঙ্ক চালু</span>';
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-600';
+                badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>অফলাইন মোড (নেট এলে সিঙ্ক হবে)</span>';
+            }
+        }
+
+        window.addEventListener('online', () => {
+            updateNetworkStatus();
+            showToast("ইন্টারনেট সংযুক্ত হয়েছে! সব ডেটা অটো সিঙ্ক হচ্ছে...", "success");
+        });
+        window.addEventListener('offline', () => {
+            updateNetworkStatus();
+            showToast("অফলাইন মোড চালু। পরিবর্তনগুলো ফোনে সেভ থাকবে ও নেট এলে সিঙ্ক হবে।", "warning");
+        });
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                switchView('dashboard-view');
+                startRealtimeSync();
+            } else {
+                if (unsubscribeFines) {
+                    unsubscribeFines();
+                    unsubscribeFines = null;
+                }
+                switchView('login-view');
+            }
+        });
+
+        // Login Handler
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+            const errBox = document.getElementById('login-error');
+            const btn = document.getElementById('login-submit-btn');
+
+            errBox.classList.add('hidden');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> লগইন হচ্ছে...`;
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                showToast("সফলভাবে লগইন হয়েছে!", "success");
+            } catch (error) {
+                console.error("Login Error:", error.code);
+                let msg = "লগইন করা সম্ভব হয়নি। ইমেইল ও পাসওয়ার্ড চেক করুন।";
+                if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
+                    msg = "ভুল ইমেইল অথবা পাসওয়ার্ড দিয়েছেন। সঠিক তথ্য দিন।";
+                } else if (error.code === 'auth/network-request-failed') {
+                    msg = "ইন্টারনেট সংযোগ নেই। প্রথমবার লগইনের জন্য ইন্টারনেট চালু করুন।";
+                } else if (error.code === 'auth/too-many-requests') {
+                    msg = "অনেকবার ভুল চেষ্টার কারণে সাময়িকভাবে ব্লক করা হয়েছে। কিছুক্ষণ পর চেষ্টা করুন।";
+                }
+                errBox.textContent = msg;
+                errBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<span>লগইন করুন</span><i class="fa-solid fa-arrow-right"></i>`;
+            }
+        });
+
+        // Password Visibility Toggle
+        document.getElementById('toggle-password').addEventListener('click', () => {
+            const input = document.getElementById('login-password');
+            const icon = document.querySelector('#toggle-password i');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-solid fa-eye-slash';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-solid fa-eye';
+            }
+        });
+
+        // Logout Handler
+        document.getElementById('logout-btn').addEventListener('click', async () => {
+            const ok = await showConfirm("লগআউট", "আপনি কি অ্যাকাউন্ট থেকে লগআউট করতে চান?", "লগআউট করুন", true);
+            if (ok) {
+                await signOut(auth);
+                showToast("লগআউট সম্পন্ন হয়েছে।", "info");
+            }
+        });
+
+        // ==========================================
+        // 5. REALTIME FIRESTORE LISTENER
+        // ==========================================
+        function startRealtimeSync() {
+            updateNetworkStatus();
+            const loadingEl = document.getElementById('data-loading');
+            loadingEl.classList.remove('hidden');
+
+            const colRef = collection(db, COLLECTION_NAME);
+            unsubscribeFines = onSnapshot(colRef, { includeMetadataChanges: true }, (snapshot) => {
+                loadingEl.classList.add('hidden');
+                
+                allFines = snapshot.docs.map(docSnap => {
+                    const data = docSnap.data();
+                    const history = Array.isArray(data.history) ? data.history.map(Number) : [];
+                    const total = history.length > 0 ? history.reduce((a, b) => a + b, 0) : Number(data.total || 0);
+                    const paidAmount = Number(data.paidAmount || 0);
+                    const dueAmount = Math.max(0, total - paidAmount);
+                    const status = calculateStatus(total, paidAmount);
+
+                    return {
+                        id: docSnap.id,
+                        roll: String(data.roll || ''),
+                        history,
+                        total,
+                        paidAmount,
+                        dueAmount,
+                        status,
+                        note: data.note || '',
+                        updatedAtMs: data.updatedAt?.toMillis ? data.updatedAt.toMillis() : 0,
+                        hasPendingWrites: docSnap.metadata.hasPendingWrites
+                    };
+                });
+
+                renderDashboard();
+
+                if (activeEditDocId && !document.getElementById('edit-modal').classList.contains('hidden')) {
+                    const currentItem = allFines.find(f => f.id === activeEditDocId);
+                    if (currentItem) renderEditModal(currentItem);
+                }
+            }, (error) => {
+                loadingEl.classList.add('hidden');
+                console.error("Firestore Error:", error);
+                showToast("ডেটা সিঙ্ক করতে সমস্যা হচ্ছে: " + error.message, "error");
+            });
+        }
+
+        // ==========================================
+        // 6. RENDER DASHBOARD & CARDS
+        // ==========================================
+        function renderDashboard() {
+            let totalFineSum = 0;
+            let totalPaidSum = 0;
+            let totalDueSum = 0;
+            let paidCount = 0;
+            let unpaidOrPartialCount = 0;
+
+            allFines.forEach(item => {
+                totalFineSum += item.total;
+                totalPaidSum += item.paidAmount;
+                totalDueSum += item.dueAmount;
+
+                if (item.status === 'paid') paidCount++;
+                else unpaidOrPartialCount++;
+            });
+
+            document.getElementById('stat-total').textContent = formatTaka(totalFineSum);
+            document.getElementById('stat-total-rolls').textContent = `মোট ${toBanglaDigits(allFines.length)} জন শিক্ষার্থী`;
+
+            document.getElementById('stat-paid').textContent = formatTaka(totalPaidSum);
+            document.getElementById('stat-paid-rolls').textContent = `পরিশোধিত ${toBanglaDigits(paidCount)} জন`;
+
+            document.getElementById('stat-due').textContent = formatTaka(totalDueSum);
+            document.getElementById('stat-unpaid-rolls').textContent = `বাকি ${toBanglaDigits(unpaidOrPartialCount)} জন`;
+
+            const percent = totalFineSum > 0 ? Math.round((totalPaidSum / totalFineSum) * 100) : 0;
+            document.getElementById('stat-percent').textContent = `${toBanglaDigits(percent)}%`;
+            document.getElementById('stat-progress-bar').style.width = `${percent}%`;
+
+            // Update Filter Tab Counts
+            document.getElementById('count-all').textContent = toBanglaDigits(allFines.length);
+            document.getElementById('count-unpaid').textContent = toBanglaDigits(unpaidOrPartialCount);
+            document.getElementById('count-paid').textContent = toBanglaDigits(paidCount);
+
+            // Toggle Empty State Banner
+            const emptyBanner = document.getElementById('empty-import-banner');
+            const controlsSection = document.getElementById('controls-section');
+            if (allFines.length === 0) {
+                emptyBanner.classList.remove('hidden');
+                controlsSection.classList.add('hidden');
+            } else {
+                emptyBanner.classList.add('hidden');
+                controlsSection.classList.remove('hidden');
+            }
+
+            // Filter
+            let filtered = allFines.filter(item => {
+                const matchesTab = currentFilter === 'all' || 
+                    (currentFilter === 'paid' && item.status === 'paid') ||
+                    (currentFilter === 'unpaid' && (item.status === 'unpaid' || item.status === 'partial'));
+                
+                const q = currentSearch.toLowerCase().trim();
+                const matchesSearch = !q || item.roll.toLowerCase().includes(q) || item.note.toLowerCase().includes(q);
+                return matchesTab && matchesSearch;
+            });
+
+            // Sort
+            filtered.sort((a, b) => {
+                if (currentSort === 'roll-asc') {
+                    const numA = parseInt(a.roll, 10);
+                    const numB = parseInt(b.roll, 10);
+                    if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
+                    return a.roll.localeCompare(b.roll);
+                } else if (currentSort === 'due-desc') {
+                    return b.dueAmount - a.dueAmount;
+                } else if (currentSort === 'total-desc') {
+                    return b.total - a.total;
+                } else if (currentSort === 'updated-desc') {
+                    return b.updatedAtMs - a.updatedAtMs;
+                }
+                return 0;
+            });
+
+            const grid = document.getElementById('fines-grid');
+            const noResults = document.getElementById('no-results');
+            grid.innerHTML = '';
+
+            if (allFines.length > 0 && filtered.length === 0) {
+                noResults.classList.remove('hidden');
+                return;
+            } else {
+                noResults.classList.add('hidden');
+            }
+
+            filtered.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3.5';
+
+                let statusBadge = '';
+                if (item.status === 'paid') {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70"><i class="fa-solid fa-circle-check"></i> পরিশোধিত</span>`;
+                } else if (item.status === 'partial') {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/70"><i class="fa-solid fa-circle-half-stroke"></i> আংশিক পরিশোধ</span>`;
+                } else {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200/70"><i class="fa-solid fa-clock"></i> বাকি আছে</span>`;
+                }
+
+                const noteBadge = item.note 
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/60"><i class="fa-solid fa-tag text-[10px]"></i> ${item.note}</span>` 
+                    : '';
+
+                const breakdownStr = item.history.map(n => toBanglaDigits(n)).join(' + ');
+                const pendingIcon = item.hasPendingWrites 
+                    ? `<span title="অফলাইন পরিবর্তন সিঙ্ক অপেক্ষমাণ" class="text-amber-500 text-xs ml-1"><i class="fa-solid fa-cloud-arrow-up"></i></span>` 
+                    : '';
+
+                card.innerHTML = `
+                    <div>
+                        <!-- Card Header -->
+                        <div class="flex items-start justify-between gap-2 mb-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-700 flex flex-col items-center justify-center shrink-0">
+                                    <span class="text-[10px] font-bold uppercase leading-none text-indigo-400">রোল</span>
+                                    <span class="text-base font-bold leading-tight mt-0.5">${item.roll}</span>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <h3 class="font-bold text-slate-900 text-base">রোল ${item.roll}</h3>
+                                        ${pendingIcon}
+                                    </div>
+                                    <div class="mt-1">${noteBadge}</div>
+                                </div>
+                            </div>
+                            ${statusBadge}
+                        </div>
+
+                        <!-- Breakdown Bar -->
+                        <div class="bg-slate-50 rounded-xl px-3 py-2 border border-slate-100 mb-3 text-xs flex items-center justify-between">
+                            <span class="text-slate-600 font-medium">${breakdownStr} = <strong class="text-slate-900 font-bold">${toBanglaDigits(item.total)} ৳</strong></span>
+                            <span class="text-slate-400">${toBanglaDigits(item.history.length)} বার</span>
+                        </div>
+
+                        <!-- Paid vs Due Grid -->
+                        <div class="grid grid-cols-3 gap-2 text-center bg-slate-50/70 rounded-xl p-2.5 border border-slate-100">
+                            <div>
+                                <span class="block text-[11px] text-slate-400">মোট</span>
+                                <span class="text-sm font-bold text-slate-800">${formatTaka(item.total)}</span>
+                            </div>
+                            <div class="border-x border-slate-200/70">
+                                <span class="block text-[11px] text-slate-400">পরিশোধ</span>
+                                <span class="text-sm font-bold text-emerald-600">${formatTaka(item.paidAmount)}</span>
+                            </div>
+                            <div>
+                                <span class="block text-[11px] text-slate-400">বাকি</span>
+                                <span class="text-sm font-bold ${item.dueAmount > 0 ? 'text-rose-600' : 'text-slate-400'}">${formatTaka(item.dueAmount)}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Action Buttons -->
+                    <div class="grid grid-cols-3 gap-2 pt-0.5">
+                        <button data-action="pay" data-id="${item.id}" ${item.dueAmount === 0 ? 'disabled' : ''} class="py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition ${item.dueAmount === 0 ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'}">
+                            <i class="fa-solid fa-check"></i> পরিশোধ
+                        </button>
+                        <button data-action="add-more" data-roll="${item.roll}" class="py-2.5 px-2 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 flex items-center justify-center gap-1 transition">
+                            <i class="fa-solid fa-plus"></i> জরিমানা
+                        </button>
+                        <button data-action="edit" data-id="${item.id}" class="py-2.5 px-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center gap-1 transition">
+                            <i class="fa-solid fa-pen-to-square"></i> এডিট
+                        </button>
+                    </div>
+                `;
+
+                grid.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // 7. FIRESTORE CRUD ACTIONS
+        // ==========================================
+        async function importNotebookData() {
+            const ok = await showConfirm(
+                "খাতার প্রাথমিক ডেটা লোড",
+                "আপনার খাতার ২১টি রোলের জরিমানার হিসাব ডাটাবেসে যুক্ত হবে। আগে থেকে কোনো রোল সেভ করা থাকলে সেটি ডুপ্লিকেট হবে না (স্কিপ করা হবে)। আপনি কি নিশ্চিত?",
+                "হ্যাঁ, লোড করুন"
+            );
+            if (!ok) return;
+
+            try {
+                const existingRolls = new Set(allFines.map(f => f.roll.trim().toLowerCase()));
+                const batch = writeBatch(db);
+                let addedCount = 0;
+
+                NOTEBOOK_INITIAL_DATA.forEach(item => {
+                    if (!existingRolls.has(item.roll.toLowerCase())) {
+                        const docId = sanitizeDocId(item.roll);
+                        const docRef = doc(db, COLLECTION_NAME, docId);
+                        batch.set(docRef, {
+                            roll: item.roll,
+                            history: item.history,
+                            total: item.total,
+                            paidAmount: 0,
+                            status: 'unpaid',
+                            note: item.note,
+                            updatedAt: serverTimestamp()
+                        });
+                        addedCount++;
+                    }
+                });
+
+                if (addedCount === 0) {
+                    showToast("খাতার সবগুলো রোল ইতিমধ্যেই তালিকায় রয়েছে!", "info");
+                    return;
+                }
+
+                await batch.commit();
+                showToast(`খাতার ${toBanglaDigits(addedCount)}টি নতুন রোল সফলভাবে লোড হয়েছে!`, "success");
+            } catch (error) {
+                console.error("Import Error:", error);
+                showToast("ডেটা লোড করতে সমস্যা হয়েছে: " + error.message, "error");
+            }
+        }
+
+        async function handleAddFineSubmit(e) {
+            e.preventDefault();
+            const roll = document.getElementById('input-roll').value.trim();
+            const amount = Number(document.getElementById('input-amount').value);
+            const note = document.getElementById('input-note').value.trim();
+
+            if (!roll || amount <= 0) {
+                showToast("সঠিক রোল নম্বর এবং টাকার পরিমাণ দিন।", "warning");
+                return;
+            }
+
+            const existing = allFines.find(f => f.roll.toLowerCase() === roll.toLowerCase());
+
+            try {
+                if (existing) {
+                    const newHistory = [...existing.history, amount];
+                    const newTotal = newHistory.reduce((a, b) => a + b, 0);
+                    const newStatus = calculateStatus(newTotal, existing.paidAmount);
+
+                    await updateDoc(doc(db, COLLECTION_NAME, existing.id), {
+                        history: newHistory,
+                        total: newTotal,
+                        status: newStatus,
+                        note: note ? note : existing.note,
+                        updatedAt: serverTimestamp()
+                    });
+                    showToast(`রোল ${existing.roll}-এ আরও ${formatTaka(amount)} যুক্ত হয়েছে!`, "success");
+                } else {
+                    const docId = sanitizeDocId(roll);
+                    await setDoc(doc(db, COLLECTION_NAME, docId), {
+                        roll: roll,
+                        history: [amount],
+                        total: amount,
+                        paidAmount: 0,
+                        status: 'unpaid',
+                        note: note,
+                        updatedAt: serverTimestamp()
+                    });
+                    showToast(`রোল ${roll}-এর জরিমানা যুক্ত হয়েছে!`, "success");
+                }
+                closeAllModals();
+            } catch (error) {
+                console.error("Add Fine Error:", error);
+                showToast("সেভ করতে সমস্যা হয়েছে: " + error.message, "error");
+            }
+        }
+
+        function openPaymentModal(docId) {
+            const item = allFines.find(f => f.id === docId);
+            if (!item) return;
+
+            document.getElementById('pay-doc-id').value = item.id;
+            document.getElementById('pay-modal-subtitle').textContent = `রোল: ${item.roll}`;
+            document.getElementById('pay-summary-total').textContent = formatTaka(item.total);
+            document.getElementById('pay-summary-paid').textContent = formatTaka(item.paidAmount);
+            document.getElementById('pay-summary-due').textContent = formatTaka(item.dueAmount);
+
+            const amountInput = document.getElementById('pay-amount-input');
+            amountInput.value = item.dueAmount;
+            amountInput.max = item.dueAmount;
+
+            document.getElementById('pay-full-btn').onclick = () => {
+                amountInput.value = item.dueAmount;
+            };
+
+            openModal('payment-modal');
+        }
+
+        async function handlePaymentSubmit(e) {
+            e.preventDefault();
+            const docId = document.getElementById('pay-doc-id').value;
+            const payAdd = Number(document.getElementById('pay-amount-input').value);
+            const item = allFines.find(f => f.id === docId);
+            if (!item) return;
+
+            if (payAdd <= 0 || payAdd > item.dueAmount) {
+                showToast(`সর্বোচ্চ ${formatTaka(item.dueAmount)} পর্যন্ত পরিশোধ করা যাবে।`, "warning");
+                return;
+            }
+
+            const newPaid = item.paidAmount + payAdd;
+            const newStatus = calculateStatus(item.total, newPaid);
+
+            try {
+                await updateDoc(doc(db, COLLECTION_NAME, item.id), {
+                    paidAmount: newPaid,
+                    status: newStatus,
+                    updatedAt: serverTimestamp()
+                });
+                showToast(`রোল ${item.roll}-এর ${formatTaka(payAdd)} পরিশোধ রেকর্ড হয়েছে!`, "success");
+                closeAllModals();
+            } catch (error) {
+                console.error("Payment Error:", error);
+                showToast("পেমেন্ট সেভ করতে সমস্যা হয়েছে: " + error.message, "error");
+            }
+        }
+
+        function openEditModal(docId) {
+            const item = allFines.find(f => f.id === docId);
+            if (!item) return;
+            activeEditDocId = docId;
+            renderEditModal(item);
+            openModal('edit-modal');
+        }
+
+        function renderEditModal(item) {
+            document.getElementById('edit-modal-title').textContent = `রোল ${item.roll} - এডিট ও তালিকা`;
+            document.getElementById('edit-modal-subtitle').textContent = `মোট: ${formatTaka(item.total)} | বাকি: ${formatTaka(item.dueAmount)}`;
+            document.getElementById('edit-roll-input').value = item.roll;
+            document.getElementById('edit-note-input').value = item.note || '';
+            document.getElementById('edit-paid-input').value = item.paidAmount;
+
+            const listEl = document.getElementById('edit-history-list');
+            listEl.innerHTML = '';
+
+            if (item.history.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-400">কোনো জরিমানার এন্ট্রি নেই</p>`;
+                return;
+            }
+
+            item.history.forEach((amt, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-100 text-sm';
+                row.innerHTML = `
+                    <span class="font-bold text-slate-800">${toBanglaDigits(idx + 1)}. ${formatTaka(amt)}</span>
+                    <button type="button" data-del-idx="${idx}" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition text-xs font-semibold" title="এই অংশটি মুছুন">
+                        <i class="fa-solid fa-trash-can"></i> মুছুন
+                    </button>
+                `;
+                listEl.appendChild(row);
+            });
+
+            listEl.querySelectorAll('[data-del-idx]').forEach(btn => {
+                btn.onclick = async () => {
+                    const idx = Number(btn.getAttribute('data-del-idx'));
+                    const ok = await showConfirm("জরিমানা অংশ মুছুন", "আপনি কি এই জরিমানার অংশটি বাদ দিতে চান?", "মুছে ফেলুন", true);
+                    if (!ok) return;
+
+                    const updatedHistory = item.history.filter((_, i) => i !== idx);
+                    const updatedTotal = updatedHistory.reduce((a, b) => a + b, 0);
+                    const updatedPaid = Math.min(item.paidAmount, updatedTotal);
+                    const updatedStatus = calculateStatus(updatedTotal, updatedPaid);
+
+                    await updateDoc(doc(db, COLLECTION_NAME, item.id), {
+                        history: updatedHistory,
+                        total: updatedTotal,
+                        paidAmount: updatedPaid,
+                        status: updatedStatus,
+                        updatedAt: serverTimestamp()
+                    });
+                    showToast("হিসাব আপডেট হয়েছে।", "info");
+                };
+            });
+        }
+
+        // Copy Clean Bengali Summary Report to Clipboard
+        function copyReportToClipboard() {
+            if (allFines.length === 0) {
+                showToast("শেয়ার করার মতো কোনো হিসাব নেই।", "warning");
+                return;
+            }
+
+            let totalFine = 0, totalPaid = 0, totalDue = 0;
+            const unpaidLines = [];
+            const paidLines = [];
+
+            const sorted = [...allFines].sort((a, b) => {
+                const na = parseInt(a.roll, 10), nb = parseInt(b.roll, 10);
+                if (!isNaN(na) && !isNaN(nb)) return na - nb;
+                return a.roll.localeCompare(b.roll);
+            });
+
+            sorted.forEach(item => {
+                totalFine += item.total;
+                totalPaid += item.paidAmount;
+                totalDue += item.dueAmount;
+
+                if (item.dueAmount > 0) {
+                    unpaidLines.push(`• রোল ${item.roll}: বাকি ${toBanglaDigits(item.dueAmount)} ৳ (মোট ${toBanglaDigits(item.total)} ৳)`);
+                } else {
+                    paidLines.push(`• রোল ${item.roll}: ${toBanglaDigits(item.total)} ৳ (পরিশোধিত)`);
+                }
+            });
+
+            const reportText = [
+                `📊 *জরিমানার হিসাব রিপোর্ট*`,
+                `মোট জরিমানা: ${toBanglaDigits(totalFine)} ৳`,
+                `মোট আদায়: ${toBanglaDigits(totalPaid)} ৳`,
+                `মোট বাকি: ${toBanglaDigits(totalDue)} ৳`,
+                ``,
+                `❌ *বাকি আছে (${toBanglaDigits(unpaidLines.length)} জন):*`,
+                unpaidLines.length ? unpaidLines.join('\n') : '• কারও বাকি নেই',
+                ``,
+                `✅ *পরিশোধিত (${toBanglaDigits(paidLines.length)} জন):*`,
+                paidLines.length ? paidLines.join('\n') : '• এখনো কেউ পরিশোধ করেনি'
+            ].join('\n');
+
+            const textarea = document.createElement('textarea');
+            textarea.value = reportText;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+
+            showToast("সম্পূর্ণ হিসাব রিপোর্ট কপি হয়েছে! এখন WhatsApp/Messenger-এ পেস্ট করতে পারেন।", "success");
+        }
+
+        // ==========================================
+        // 8. MODAL & UI EVENT LISTENERS
+        // ==========================================
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeAllModals() {
+            ['add-fine-modal', 'payment-modal', 'edit-modal'].forEach(id => {
+                const el = document.getElementById(id);
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            });
+            activeEditDocId = null;
+        }
+
+        document.querySelectorAll('.close-modal-btn').forEach(btn => {
+            btn.addEventListener('click', closeAllModals);
+        });
+
+        function openAddModal(prefillRoll = '') {
+            document.getElementById('add-fine-form').reset();
+            const rollInput = document.getElementById('input-roll');
+            const hint = document.getElementById('existing-roll-hint');
+
+            if (prefillRoll) {
+                rollInput.value = prefillRoll;
+                document.getElementById('add-modal-title').textContent = `রোল ${prefillRoll}-এ জরিমানা যোগ`;
+                hint.classList.remove('hidden');
+            } else {
+                document.getElementById('add-modal-title').textContent = 'নতুন জরিমানা যোগ করুন';
+                hint.classList.add('hidden');
+            }
+            openModal('add-fine-modal');
+        }
+
+        document.getElementById('input-roll').addEventListener('input', (e) => {
+            const val = e.target.value.trim().toLowerCase();
+            const exists = allFines.some(f => f.roll.toLowerCase() === val);
+            document.getElementById('existing-roll-hint').classList.toggle('hidden', !(val && exists));
+        });
+
+        document.querySelectorAll('.quick-amt-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('input-amount').value = btn.getAttribute('data-amt');
+            });
+        });
+
+        document.getElementById('fab-add-btn').addEventListener('click', () => openAddModal());
+        document.getElementById('banner-add-btn').addEventListener('click', () => openAddModal());
+        document.getElementById('add-fine-form').addEventListener('submit', handleAddFineSubmit);
+        document.getElementById('payment-form').addEventListener('submit', handlePaymentSubmit);
+
+        document.getElementById('header-import-btn').addEventListener('click', importNotebookData);
+        document.getElementById('banner-import-btn').addEventListener('click', importNotebookData);
+        document.getElementById('share-report-btn').addEventListener('click', copyReportToClipboard);
+
+        // Card Action Buttons Delegation
+        document.getElementById('fines-grid').addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-action]');
+            if (!btn) return;
+            const action = btn.getAttribute('data-action');
+            if (action === 'pay') openPaymentModal(btn.getAttribute('data-id'));
+            else if (action === 'add-more') openAddModal(btn.getAttribute('data-roll'));
+            else if (action === 'edit') openEditModal(btn.getAttribute('data-id'));
+        });
+
+        // Save Edit Button
+        document.getElementById('save-edit-btn').addEventListener('click', async () => {
+            if (!activeEditDocId) return;
+            const item = allFines.find(f => f.id === activeEditDocId);
+            if (!item) return;
+
+            const newRoll = document.getElementById('edit-roll-input').value.trim();
+            const newNote = document.getElementById('edit-note-input').value.trim();
+            const newPaid = Math.max(0, Number(document.getElementById('edit-paid-input').value || 0));
+
+            if (!newRoll) {
+                showToast("রোল নম্বর খালি রাখা যাবে না।", "warning");
+                return;
+            }
+
+            const validPaid = Math.min(newPaid, item.total);
+            const newStatus = calculateStatus(item.total, validPaid);
+
+            await updateDoc(doc(db, COLLECTION_NAME, activeEditDocId), {
+                roll: newRoll,
+                note: newNote,
+                paidAmount: validPaid,
+                status: newStatus,
+                updatedAt: serverTimestamp()
+            });
+            showToast("তথ্য সফলভাবে আপডেট হয়েছে!", "success");
+            closeAllModals();
+        });
+
+        // Delete Entire Record Button
+        document.getElementById('delete-record-btn').addEventListener('click', async () => {
+            if (!activeEditDocId) return;
+            const item = allFines.find(f => f.id === activeEditDocId);
+            const ok = await showConfirm(
+                "রেকর্ড ডিলিট করুন",
+                `আপনি কি রোল ${item?.roll || ''}-এর সমস্ত জরিমানার হিসাব স্থায়ীভাবে মুছে ফেলতে চান?`,
+                "হ্যাঁ, ডিলিট করুন",
+                true
+            );
+            if (!ok) return;
+
+            await deleteDoc(doc(db, COLLECTION_NAME, activeEditDocId));
+            showToast("রেকর্ড মুছে ফেলা হয়েছে।", "info");
+            closeAllModals();
+        });
+
+        // Search, Filter & Sort Controls
+        const searchInput = document.getElementById('search-input');
+        const clearSearchBtn = document.getElementById('clear-search-btn');
+
+        searchInput.addEventListener('input', (e) => {
+            currentSearch = e.target.value;
+            clearSearchBtn.classList.toggle('hidden', !currentSearch);
+            renderDashboard();
+        });
+
+        clearSearchBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            currentSearch = '';
+            clearSearchBtn.classList.add('hidden');
+            renderDashboard();
+        });
+
+        document.getElementById('sort-select').addEventListener('change', (e) => {
+            currentSort = e.target.value;
+            renderDashboard();
+        });
+
+        document.querySelectorAll('.filter-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.filter-tab').forEach(t => {
+                    t.className = 'filter-tab px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition shrink-0';
+                });
+                tab.className = 'filter-tab active px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition shrink-0';
+                currentFilter = tab.getAttribute('data-filter');
+                renderDashboard();
+            });
+        });
+    </script>
+</body>
+</html>
